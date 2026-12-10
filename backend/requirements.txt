@@ -1,0 +1,6 @@
+fastapi==0.166.0
+uvicorn==0.56.0
+SQLAlchemy==2.0.46
+ortools==9.15.6755
+psycopg[binary]==3.3.10
+

@@ -1,0 +1,12 @@
+.git
+.venv
+.local-checks
+.npm-cache
+**/node_modules
+**/.next
+**/__pycache__
+.pytest_cache
+*.db
+*.zip
+.env
+.env.local

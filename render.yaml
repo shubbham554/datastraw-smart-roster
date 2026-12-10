@@ -1,0 +1,33 @@
+databases:
+  - name: datastraw-postgres
+    plan: basic-256mb
+    databaseName: datastraw
+    user: roster
+
+services:
+  - type: web
+    name: datastraw-roster-api
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile.api
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: datastraw-postgres
+          property: connectionString
+      - key: ADMIN_TOKEN
+        sync: false
+  - type: web
+    name: datastraw-roster-web
+    runtime: docker
+    plan: starter
+    rootDir: frontend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      - key: API_URL
+        fromService:
+          type: web
+          name: datastraw-roster-api
+          property: hostport
