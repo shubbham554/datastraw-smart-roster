@@ -38,6 +38,7 @@ export default function Home() {
   const [dayFocus, setDayFocus] = useState("");
   const [showIssues, setShowIssues] = useState(false);
   const [access, setAccess] = useState(false);
+  const [practice, setPractice] = useState<{ employee: string; day: string; stage: "ready" | "leave" | "repaired" }>();
   const operation = `/api/roster/${month}`;
 
   useEffect(() => setToken(sessionStorage.getItem("datastraw-admin") ?? ""), []);
@@ -86,12 +87,26 @@ export default function Home() {
   }, [data]);
 
   function chooseMonth(value: string) {
+    if (busy) return;
     if (!/^\d{4}-\d{2}$/.test(value) || value === month) return;
     setData(undefined);
     setMonth(value);
     setDayFocus("");
     setFault("");
     setNotice("");
+  }
+  async function changePractice(repairDay: boolean) {
+    if (!data || !practice) return;
+    const result = await run(`${operation}/practice`, {
+      preview: true, employee: practice.employee, day: practice.day,
+      assignments: data.assignments, repair: repairDay,
+    });
+    if (result) {
+      setData(result);
+      setPractice({ ...practice, stage: repairDay ? "repaired" : "leave" });
+      setShowIssues(!repairDay);
+      setNotice(repairDay ? "Practice date repaired." : "Emergency leave added to this practice roster.");
+    }
   }
   function moveMonth(by: number) {
     const [year, number] = month.split("-").map(Number);
@@ -165,6 +180,7 @@ export default function Home() {
                 const result = await run(`${operation}/generate`, { preview: true });
                 if (result) {
                   setData({ ...result, status: "Practice" });
+                  setPractice({ employee: result.config.employees[0]?.id ?? "", day: result.days[4] ?? result.days[0], stage: "ready" });
                   setNotice("Practice roster generated. The shared roster was not changed.");
                 }
               } else {
@@ -175,6 +191,18 @@ export default function Home() {
         {notice && <div role="status" className="notice success"><Check size={16}/> {notice}<button className="icon" aria-label="Dismiss message" onClick={() => setNotice("")}><X size={16}/></button></div>}
         {!data && !fault && <p className="notice">Loading workspace…</p>}
         {data && config && screen === "roster" && <>
+          {data.status === "Practice" && practice && <section className="panel notice" aria-label="Practice leave and repair">
+            <strong>Practice leave and repair</strong>
+            <label>Employee <select aria-label="Practice employee" value={practice.employee} disabled={busy || practice.stage !== "ready"}
+              onChange={e => setPractice({ ...practice, employee: e.target.value })}>
+              {config.employees.map(employee => <option key={employee.id} value={employee.id}>{label(employee)}</option>)}
+            </select></label>
+            <label>Date <input type="date" aria-label="Practice leave date" value={practice.day} min={data.days[0]} max={data.days.at(-1)}
+              disabled={busy || practice.stage !== "ready"} onChange={e => setPractice({ ...practice, day: e.target.value })}/></label>
+            <button disabled={busy || practice.stage !== "ready" || !data.days.includes(practice.day) || !practice.employee}
+              onClick={() => void changePractice(false)}>Add emergency leave</button>
+            <button className="primary" disabled={busy || practice.stage !== "leave"} onClick={() => void changePractice(true)}>Repair practice date</button>
+          </section>}
           <div className="metrics">
             <div><span><Users size={16}/> Employees</span><strong>{config.employees.length}</strong><small>Across {config.pods.length} operational pods</small></div>
             <div><span><BriefcaseBusiness size={16}/> Brands</span><strong>{config.brands.length}</strong><small>{config.requirements.length} process coverage rules</small></div>

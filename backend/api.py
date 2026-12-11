@@ -12,7 +12,7 @@ from sqlalchemy import JSON, Column, Integer, MetaData, String, Table, create_en
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import StaticPool
 
-from .domain import Assignment, Configuration
+from .domain import Absence, Assignment, Configuration
 from .scheduler import Planning
 from .seed import DEMO_MONTH, seed
 
@@ -48,6 +48,14 @@ class Edit(Operation):
     day: date
     requirement: str
     employees: list[str] = Field(max_length=100)
+
+
+class PracticeChange(BaseModel):
+    revision: int
+    day: date
+    employee: str
+    assignments: list[Assignment] = Field(max_length=10000)
+    repair: bool = False
 
 
 def create_app(url=None):
@@ -197,6 +205,32 @@ def create_app(url=None):
                                          dict(month=month, days=len(targets or plan.days)))
                 store_roster(conn, month, rows, "Draft", solver)
         return payload(revision, config, plan, rows, "Draft", solver)
+
+    @app.post("/api/roster/{month}/practice")
+    def practice(month: str, change: PracticeChange):
+        month_date = parse_month(month)
+        with engine.connect() as conn:
+            revision, config, _, _, _ = snapshot(conn, month)
+        if revision != change.revision:
+            raise HTTPException(409, "Workspace changed. Reload and try again.")
+        plan = Planning(config, month_date)
+        days = set(plan.days)
+        if change.day not in days or change.employee not in plan.employees:
+            raise HTTPException(422, "Choose an employee and a date in this practice roster")
+        rows = change.assignments
+        if any(row.day not in days or row.employee not in plan.employees or
+               row.requirement not in plan.requirements for row in rows):
+            raise HTTPException(422, "Practice assignments must belong to this workspace and month")
+        config.absences.append(Absence(id="practice-emergency-leave", employee=change.employee,
+                                       start=change.day, end=change.day, kind="Emergency leave"))
+        plan = Planning(config, month_date)
+        solver = ""
+        if change.repair:
+            try:
+                rows, solver = plan.solve(rows, [change.day])
+            except RuntimeError as error:
+                raise HTTPException(503, str(error)) from None
+        return payload(revision, config, plan, rows, "Practice", solver)
 
     @app.post("/api/roster/{month}/edit", dependencies=[Depends(authorize)])
     def edit(month: str, operation: Edit):

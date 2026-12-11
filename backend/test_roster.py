@@ -167,6 +167,20 @@ def test_public_workspace_keeps_roster_changes_protected(client, monkeypatch):
     sample = client.post(generate, json=operation)
     assert sample.status_code == 200
     assert sample.json()["assignments"]
+    practice = "/api/roster/2027-01/practice"
+    assignments = sample.json()["assignments"]
+    scenario = dict(revision=workspace.json()["revision"], employee="e0",
+                    day=DAY.isoformat(), assignments=assignments)
+    on_leave = client.post(practice, json=scenario)
+    assert on_leave.status_code == 200
+    assert any(issue["kind"] == "gap" and issue["day"] == scenario["day"]
+               for issue in on_leave.json()["issues"])
+    repaired = client.post(practice, json=scenario | {"repair": True})
+    assert repaired.status_code == 200
+    assert all(issue["kind"] == "preference" for issue in repaired.json()["issues"])
+    assert [row for row in repaired.json()["assignments"] if row["day"] != scenario["day"]] == [
+        row for row in assignments if row["day"] != scenario["day"]
+    ]
     assert client.get("/api/workspace").json() == workspace.json()
     path = "/api/roster/2027-01/publish"
     assert client.post(path, json=operation).status_code == 401
