@@ -105,4 +105,4 @@ For the Chrome walkthrough test, start the API against a **fresh test database**
 - For a [Vercel frontend](frontend/vercel.json), use `frontend` as the project root, set `API_URL` to the HTTPS FastAPI origin, and give the backend a persistent PostgreSQL connection. The Next.js API proxy forwards requests from the browser to FastAPI and avoids cross-origin setup.
 - Public deployment and a hosted repository require the submitter's authorized accounts. The submission also requires a recorded walkthrough and a verified LinkedIn URL.
 
-See the [approach note](docs/APPROACH.md) and [demo script](docs/DEMO.md).
+See the [approach note](docs/APPROACH.md).
