@@ -8,6 +8,7 @@ export type Workspace = {
   revision: number; config: Config; assignments: Assignment[]; cells: Cell[]; issues: Issue[];
   statuses: { day: string; employee: string; status: string }[]; status: string; solver: string; days: string[];
   edit_errors?: Issue[];
+  requires_admin?: boolean;
 };
 export type Candidate = { employee: string; role: string; preferred_off: boolean; working_days: number; busiest_block: number };
 

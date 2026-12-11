@@ -160,7 +160,17 @@ export default function Home() {
         <div className="title-row"><div><h1>{screen === "roster" ? "Roster planner" : screen === "settings" ? "Configuration" : "Activity log"}</h1>
           <p>{screen === "roster" ? "Plan shifts and track daily coverage across every brand." : screen === "settings" ? "Configure the rules that shape your roster." : "Review recent changes to rosters and configuration."}</p></div>
           {screen === "roster" && <div className="actions"><button onClick={() => void download()} disabled={!data}><ArrowDownToLine size={16}/> Export CSV</button>
-            <button className="primary" disabled={busy || !data} onClick={() => void run(`${operation}/generate`, {}, "Monthly roster generated.")}><Sparkles size={16}/> {busy ? "Working…" : "Generate roster"}</button></div>}</div>
+            <button className="primary" disabled={busy || !data} onClick={async () => {
+              if (data?.requires_admin && !token) {
+                const result = await run(`${operation}/generate`, { preview: true });
+                if (result) {
+                  setData({ ...result, status: "Practice" });
+                  setNotice("Practice roster generated. The shared roster was not changed.");
+                }
+              } else {
+                await run(`${operation}/generate`, {}, "Monthly roster generated.");
+              }
+            }}><Sparkles size={16}/> {busy ? "Working…" : "Generate roster"}</button></div>}</div>
         {fault && !edit && !repair && <div role="alert" className="notice error">{fault} {fault.includes("admin token") && <button onClick={() => setAccess(true)}>Enter token</button>}<button className="icon" aria-label="Dismiss error" onClick={() => setFault("")}><X size={16}/></button></div>}
         {notice && <div role="status" className="notice success"><Check size={16}/> {notice}<button className="icon" aria-label="Dismiss message" onClick={() => setNotice("")}><X size={16}/></button></div>}
         {!data && !fault && <p className="notice">Loading workspace…</p>}
@@ -176,7 +186,7 @@ export default function Home() {
               <div><div className="heading-line"><h2>{dates(`${month}-01`, { month: "long", year: "numeric" })}</h2><span className={`state ${data.status.toLowerCase()}`}>{data.status}</span></div>
                 <p>{selectedPod?.lead ? `Pod lead · ${person(config, String(selectedPod.lead))}` : "Monthly schedule and process coverage"}</p></div>
               <div className="actions"><div className="month-control"><button aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={16}/></button><input aria-label="Roster month" type="month" value={month} min="1901-01" max="2099-12" onChange={e => chooseMonth(e.target.value)} /><button aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={16}/></button></div>
-                <button disabled={busy || data.status === "Unscheduled"} onClick={() => { setRepair({ start: dayFocus || `${month}-01`, end: dayFocus || `${month}-01` }); setPreview(undefined); setFault(""); }}><RotateCw size={15}/> Repair dates</button>
+                <button disabled={busy || data.status === "Unscheduled" || data.status === "Practice"} onClick={() => { setRepair({ start: dayFocus || `${month}-01`, end: dayFocus || `${month}-01` }); setPreview(undefined); setFault(""); }}><RotateCw size={15}/> Repair dates</button>
                 <button disabled={busy || data.status !== "Draft" || gaps.length + conflicts.length > 0} onClick={() => void run(`${operation}/publish`, {}, "Roster published.")}>Publish</button></div>
             </div>
             <div className="tabs" aria-label="Roster views">{views.map(([id, title, Icon]) => <button className={view === id ? "selected" : ""} key={id}

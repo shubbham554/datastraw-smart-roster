@@ -117,6 +117,7 @@ def create_app(url=None):
 
     def payload(revision, config, plan, rows, status, solver):
         return dict(revision=revision, config=config, assignments=rows, status=status, solver=solver,
+                    requires_admin=bool(os.getenv("ADMIN_TOKEN")),
                     days=plan.days, **plan.inspect(rows))
 
     @app.get("/health")
@@ -169,8 +170,10 @@ def create_app(url=None):
                 conn.execute(update(rosters).where(rosters.c.status == "Published").values(status="Draft"))
         return payload(revision, config, Planning(config, month_date), rows, status, solver)
 
-    @app.post("/api/roster/{month}/generate", dependencies=[Depends(authorize)])
-    def generate(month: str, operation: Generate):
+    @app.post("/api/roster/{month}/generate")
+    def generate(month: str, operation: Generate, x_admin_token: str = Header(default="")):
+        if not operation.preview or operation.start or operation.end:
+            authorize(x_admin_token)
         month_date = parse_month(month)
         with engine.connect() as conn:
             revision, config, previous, _, _ = snapshot(conn, month)

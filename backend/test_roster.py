@@ -159,7 +159,15 @@ def test_public_workspace_keeps_roster_changes_protected(client, monkeypatch):
     monkeypatch.setenv("ADMIN_TOKEN", "test-token")
     workspace = client.get("/api/workspace")
     assert workspace.status_code == 200
+    assert workspace.json()["requires_admin"] is True
     operation = {"revision": workspace.json()["revision"], "preview": True}
+    generate = "/api/roster/2027-01/generate"
+    assert client.post(generate, json=operation | {"preview": False}).status_code == 401
+    assert client.post(generate, json=operation | {"start": "2027-01-05", "end": "2027-01-05"}).status_code == 401
+    sample = client.post(generate, json=operation)
+    assert sample.status_code == 200
+    assert sample.json()["assignments"]
+    assert client.get("/api/workspace").json() == workspace.json()
     path = "/api/roster/2027-01/publish"
     assert client.post(path, json=operation).status_code == 401
     assert client.post(path, json=operation, headers={"X-Admin-Token": "test-token"}).status_code == 409
