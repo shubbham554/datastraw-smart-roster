@@ -125,7 +125,7 @@ def create_app(url=None):
             conn.execute(select(workspace.c.id)).scalar_one()
         return {"status": "ok"}
 
-    @app.get("/api/workspace", dependencies=[Depends(authorize)])
+    @app.get("/api/workspace")
     def get_workspace(month: str = DEMO_MONTH.isoformat()[:7]):
         month_date = parse_month(month)
         with engine.connect() as conn:
