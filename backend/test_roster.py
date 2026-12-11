@@ -155,10 +155,14 @@ def test_end_to_end_postgres(monkeypatch):
         exercise_workflow(api)
 
 
-def test_token_can_protect_workspace(client, monkeypatch):
+def test_public_workspace_keeps_roster_changes_protected(client, monkeypatch):
     monkeypatch.setenv("ADMIN_TOKEN", "test-token")
-    assert client.get("/api/workspace").status_code == 401
-    assert client.get("/api/workspace", headers={"X-Admin-Token": "test-token"}).status_code == 200
+    workspace = client.get("/api/workspace")
+    assert workspace.status_code == 200
+    operation = {"revision": workspace.json()["revision"], "preview": True}
+    path = "/api/roster/2027-01/publish"
+    assert client.post(path, json=operation).status_code == 401
+    assert client.post(path, json=operation, headers={"X-Admin-Token": "test-token"}).status_code == 409
 
 
 def test_weekday_override_round_trips_through_json(client):
